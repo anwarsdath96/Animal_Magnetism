@@ -27,7 +27,7 @@ h1{font-size:26px;margin:0 0 12px}
 .range-spacer{flex:1}
 .range button{border:1px solid #243547;background:#0e1722;color:#a8b9cc;border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer}
 .range button.active{background:#1c3b63;border-color:#528bd0;color:#fff}
-.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
 .metrics.single{grid-template-columns:220px}
 .metric{background:#111a24;border:1px solid rgba(148,170,196,.16);border-radius:13px;padding:14px 16px}
 .metric-label{color:#8b9bb0;font-size:11px;margin-bottom:6px;letter-spacing:.02em}
@@ -97,8 +97,8 @@ html.light body .bubble{background:#d7dee6}
   #dashboardPane.progress-mode .range{margin-bottom:4px}
   .range-spacer{display:none}
   .range button{width:100%;min-width:0;min-height:42px;padding:5px 2px;font-size:10px;line-height:1.15;white-space:normal;border-radius:8px}
-  .range button[data-range="180"],.range button[data-range="year"]{display:none}
-  .range button[data-range="30"]{display:none}
+  .range button[data-range="7"],.range button[data-range="30"],.range button[data-range="year"]{display:none}
+  .range button[data-range="180"]{display:block}
   .range button.mobile-month{display:block}
   .range .theme-btn{width:34px;min-height:34px;grid-column:3;justify-self:end}
   .range .logout{grid-column:4;justify-self:end;min-height:34px}
@@ -237,9 +237,7 @@ async function render(){
   const label=rangeLabel(rangeDays);
   document.getElementById("metrics").innerHTML=[
     [`DAYS KEPT · ${count} DAYS`,yes.length,`${follow} of logged days`],
-    ["CURRENT STREAK",st,st===1?"day":"days"],
-    ["DAYS LOGGED",logged.length,`of ${count}`],
-    ["LOGGING CONSISTENCY",consistency,label]
+    ["CURRENT STREAK",st,st===1?"day":"days"]
   ].map(([l,v,s])=>`<div class="metric"><div class="metric-label">${l}</div><div class="metric-value">${v}</div><div class="metric-small">${s}</div></div>`).join("");
 
 
