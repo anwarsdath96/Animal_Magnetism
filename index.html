@@ -52,7 +52,9 @@ h1{font-size:26px;margin:0 0 12px}
 .cal-day{aspect-ratio:1;display:grid;place-items:center;font-size:11px;border-radius:50%;color:#6b7a8c}
 .cal-day.yes{background:#1f7a4d;color:#fff}
 .cal-day.no{background:#8b2d36;color:#fff}
-.cal-day.streak{background:#7dffa1;color:#0b1a10;font-weight:700}
+ .cal-day.streak{background:#7dffa1;color:#0b1a10;font-weight:700}
+.cal-day.today{position:relative;z-index:1;outline:2px solid #f7f9fc;outline-offset:1px}
+html.light body .cal-day.today{outline-color:#263a52}
 @media(max-width:800px){.cal-grid{grid-template-columns:1fr}}
 .editor{display:none;flex-direction:column;min-height:420px}
 .editor.show{display:flex}
@@ -90,6 +92,8 @@ html.light body .cal-day.yes,html.light body .cal-day.no{color:#fff}
 html.light body .bubble{background:#d7dee6}
 @media(max-width:700px){.metrics{grid-template-columns:1fr 1fr}.metrics.single{grid-template-columns:220px;justify-content:start}.chart{gap:3px}}
 
+ .follow-summary{display:none}
+@media(max-width:700px){#dashboardPane:not(.progress-mode) #metrics .metric:first-child .metric-small{display:none}#dashboardPane:not(.progress-mode) .follow-summary{display:block;margin:-4px 2px 9px;color:#8b9bb0;font-size:11px;line-height:1.2}}
 /* Mobile-only NoPMO refinements */
 @media(max-width:700px){
   .app{max-width:100%;padding:14px 10px 32px}
@@ -145,6 +149,7 @@ html.light body .bubble{background:#d7dee6}
       <button class="logout" onclick="signOut()">Log out</button>
     </div>
     <div class="metrics" id="metrics"></div>
+    <div id="followSummary" class="follow-summary"></div>
     <div class="chart-card" id="chartCard">
       <div class="chart-title">Daily Commitment</div>
       <div class="chart" id="chart"></div>
@@ -159,7 +164,7 @@ const SUPABASE_URL="https://tgrgfksbbcvgyinipxqo.supabase.co";
 const SUPABASE_KEY="sb_publishable_qXwSi3Go5Zf1ShGbg0Lb_w_5YVNlt28";
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const DEFINITION_DATE="1970-01-01";
-let user=null, rangeDays="progress";
+let user=null, rangeDays=window.matchMedia("(max-width:700px)").matches?"month":"progress";
 
 function dateStr(d){const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,"0"),day=String(d.getDate()).padStart(2,"0");return `${y}-${m}-${day}`;}
 function getRange(key){
@@ -207,6 +212,7 @@ async function render(){
     // Paint the cached Progress state immediately; refresh data asynchronously in-place.
     card.style.display="none";
     metricsEl.classList.add("single");
+    document.getElementById("followSummary").textContent="";
     metricsEl.innerHTML=`<div class="metric"><div class="metric-label">CURRENT STREAK</div><div class="metric-value">${progressStreak}</div><div class="metric-small">${progressStreak===1?"day":"days"}</div></div>`;
     renderProgress(progressStreak);
     prog.classList.add("show");
@@ -233,6 +239,7 @@ async function render(){
   const yes=logged.filter(d=>data[d].value==="yes");
   const consistency=Math.round(logged.length/(rangeDays==="month"?countDates.length:dates.length)*100)+"%";
   const follow=logged.length?Math.round(yes.length/logged.length*100)+"%":"—";
+  document.getElementById("followSummary").textContent=follow+" of logged days";
   const st=streak(countDates,data);
   const label=rangeLabel(rangeDays);
   document.getElementById("metrics").innerHTML=[
@@ -331,12 +338,14 @@ function renderCalendar(dates,data,streakSet){
     const daysIn=new Date(y,m,0).getDate();
     let cells="";
     for(let i=0;i<start;i++) cells+=`<div></div>`;
+    const todayKey=dateStr(new Date());
     for(let d=1;d<=daysIn;d++){
       const key=`${y}-${String(m).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
-      if(!set.has(key)){cells+=`<div class="cal-day">${d}</div>`;continue;}
+      const todayClass=key===todayKey?"today":"";
+      if(!set.has(key)){cells+=`<div class="cal-day ${todayClass}">${d}</div>`;continue;}
       const e=data[key];
       const cls=streakSet&&streakSet.has(key)?"streak":e&&e.value==="yes"?"yes":e&&e.value?"no":"";
-      cells+=`<div class="cal-day ${cls}">${d}</div>`;
+      cells+=`<div class="cal-day ${cls} ${todayClass}">${d}</div>`;
     }
     const title=first.toLocaleDateString("en-US",{month:"long",year:"numeric"});
     return `<div class="cal-month"><div class="cal-head">${title}</div><div class="cal-week">${names.map(n=>`<span>${n}</span>`).join("")}</div><div class="cal-days">${cells}</div></div>`;
@@ -394,6 +403,10 @@ function toggleTheme(){
   localStorage.setItem("nopmo-theme",light?"light":"dark");
   if(rangeDays==="progress") updateProgressTheme();
 }
+// Set the initial selected range and active button to match the viewport.
+// Mobile defaults to This Month; desktop keeps Progress as the default.
+document.querySelectorAll(".range button[data-range]").forEach(b=>b.classList.toggle("active",b.dataset.range===rangeDays));
+document.getElementById("dashboardPane").classList.toggle("progress-mode",rangeDays==="progress");
 sb.auth.getSession().then(({data})=>{if(data.session) onSignedIn(data.session.user);});
 </script>
 </body>
