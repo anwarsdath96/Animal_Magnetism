@@ -36,6 +36,12 @@ h1{font-size:26px;margin:0 0 12px}
 .chart-card{background:#111a24;border:1px solid rgba(148,170,196,.16);border-radius:13px;padding:14px 16px 12px}
 .chart-title{font-size:15px;font-weight:600;margin-bottom:10px}
 .chart{height:148px;display:flex;align-items:flex-end;gap:6px;padding-top:8px}
+/* Weekly chart fixed to seven columns so day bars cannot stack. */
+#chart.week-chart{display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:148px;align-items:end;gap:6px;height:148px!important;min-height:148px;padding-top:8px;width:100%}
+#chart.week-chart .bar-col{height:100%;width:100%;min-width:0;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+#chart.week-chart .bar{width:54%;flex:none}
+#chart.week-chart .bar-label{white-space:nowrap}
+@media(max-width:700px){#chart.week-chart{gap:3px}}
 .bar-col{flex:1;display:flex;flex-direction:column;align-items:center;height:100%;justify-content:flex-end;min-width:0}
 .bar-value{font-size:9px;color:#c5d0dc;margin-bottom:3px;white-space:nowrap}
 .bar{width:54%;min-height:3px;border-radius:5px 5px 1px 1px}
@@ -273,10 +279,12 @@ function renderTodayEntryUI(){
   chart.innerHTML=`<div class="today-date">${todayDisplayDate()}</div><div class="today-entry"><div class="today-row"><span class="today-label">NoPMO</span><button type="button" class="today-option yes ${todayEntryValue==='yes'?'selected':''}" onclick="setTodayEntry('yes')">Yes</button><button type="button" class="today-option no ${todayEntryValue==='no'?'selected':''}" onclick="setTodayEntry('no')">No</button></div><div class="today-tier ${todayEntryValue==='no'?'show':''}"><span class="today-label">Reason</span><button type="button" class="today-option ${todayEntryTier==='alpha'?'selected':''}" onclick="setTodayTier('alpha')">Alpha</button><button type="button" class="today-option ${todayEntryTier==='beta'?'selected':''}" onclick="setTodayTier('beta')">Beta</button></div><div class="today-save-row"><button type="button" class="save-btn" id="todaySaveBtn" onclick="saveTodayEntry()">Save</button></div><div class="today-status" id="todayStatus"></div></div>`;
   chart.style.height="auto";chart.style.minHeight="0";chart.style.width="100%";chart.style.display="block";
 }
-async function renderTodayEntry(){
+async function renderTodayEntry(version){
   const today=dateStr(new Date());
   todayEntryValue="yes";todayEntryTier="";todayEntrySaved=false;
   const existing=await getEntries(today,today);
+  // Ignore stale Today-view work if the user switched ranges while data was loading.
+  if(version!==renderVersion||rangeDays!=="today")return;
   const entry=existing[today];
   if(entry&&entry.value){todayEntryValue=entry.value;todayEntryTier=entry.tier||"";todayEntrySaved=true;}
   renderTodayEntryUI();
@@ -299,6 +307,7 @@ async function saveTodayEntry(){
   await render();
 }
 async function render(){
+  const version=++renderVersion;
   const card=document.getElementById("chartCard");
   const prog=document.getElementById("progressPane");
   const metricsEl=document.getElementById("metrics");
@@ -311,6 +320,7 @@ async function render(){
     renderProgress(progressStreak);
     prog.classList.add("show");
     const realStreak=await getActualStreak();
+    if(version!==renderVersion)return;
     progressStreak=realStreak;
     metricsEl.innerHTML=`<div class="metric"><div class="metric-label">CURRENT STREAK</div><div class="metric-value">${realStreak}</div><div class="metric-small">${realStreak===1?"day":"days"}</div></div>`;
     renderProgress(realStreak);
@@ -322,6 +332,7 @@ async function render(){
   if(rangeDays==="today"){
     // Keep the Today workspace layout, but leave its chart/content empty for now.
     const actualStreak=await getActualStreak();
+    if(version!==renderVersion)return;
     metricsEl.innerHTML=`<div class="metric"><div class="metric-label">CURRENT STREAK</div><div class="metric-value">${actualStreak}</div><div class="metric-small">${actualStreak===1?"day":"days"}</div></div>`;
     metricsEl.style.display="";
     document.getElementById("followSummary").style.display="none";
@@ -333,7 +344,7 @@ async function render(){
     chart.className="chart";
     chart.innerHTML="";
     chart.style.height="148px";
-    await renderTodayEntry();
+    await renderTodayEntry(version);
     return;
   }
   card.classList.remove("today-empty");
@@ -346,12 +357,14 @@ async function render(){
   const countDates=dates.filter(d=>d<=today);
   const count=countDates.length;
   const data=await getEntries(dates[0],dates[dates.length-1]);
+  if(version!==renderVersion)return;
   const logged=countDates.filter(d=>data[d]&&data[d].value);
   const yes=logged.filter(d=>data[d].value==="yes");
   const consistency=Math.round(logged.length/(rangeDays==="month"?countDates.length:dates.length)*100)+"%";
   const follow=logged.length?Math.round(yes.length/logged.length*100)+"%":"—";
   document.getElementById("followSummary").textContent=follow+" of logged days";
   const st=await getActualStreak();
+  if(version!==renderVersion)return;
   const label=rangeLabel(rangeDays);
   document.getElementById("metrics").innerHTML=[
     [`DAYS KEPT · ${count} DAYS`,yes.length,`${follow} of logged days`],
@@ -362,8 +375,10 @@ async function render(){
   if(rangeDays==="today"||rangeDays==="week"||rangeDays==="7"||rangeDays==="30"){
     card.querySelector(".chart-title").textContent=rangeDays==="today"?"Today":rangeDays==="week"?weekTitle(new Date()):"Daily Commitment";
     card.querySelector(".chart-title").style.display="";
-    document.getElementById("chart").className="chart";
-    document.getElementById("chart").innerHTML=dates.map(d=>{
+    const chartEl=document.getElementById("chart");
+    chartEl.className=rangeDays==="week"?"chart week-chart":"chart";
+    chartEl.style.height="";chartEl.style.minHeight="";chartEl.style.display="";chartEl.style.width="";
+    chartEl.innerHTML=dates.map(d=>{
       const e=data[d];
       let cls="empty",txt="";
       if(e&&e.value==="yes"){cls="yes";txt=rangeDays==="week"?"":"Yes";}
@@ -393,6 +408,7 @@ function mixWhite(hex, f){
   return "#"+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);
 }
 let progressStreak=0;
+let renderVersion=0;
 function progressBubbleFill(st, streak, light){
   const prev=st===STAGES[0]?0:STAGES[STAGES.indexOf(st)-1].d;
   const done=streak>=st.d;
