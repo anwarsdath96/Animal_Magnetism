@@ -386,7 +386,7 @@ async function render(){
       const date=new Date(d+"T00:00:00");
       const dayLabel=rangeDays==="today"?"Today":rangeDays==="week"?date.toLocaleDateString("en-US",{weekday:"short"}):date.getDate();
       const isCurrentDay=rangeDays==="week"&&d===today;
-      return `<div class="bar-col ${isCurrentDay?"today":""}"><div class="bar-value">${txt}</div><div class="bar ${cls}" style="height:${cls==="yes"?"100%":cls==="no"?"28%":"3px"}"></div><div class="bar-label">${dayLabel}</div></div>`;
+      return `<div class="bar-col ${isCurrentDay?"today":""}"><div class="bar-value">${txt}</div><div class="bar ${cls}" style="height:${cls==="yes"?(rangeDays==="week"?"90%":"100%") :cls==="no"?(rangeDays==="week"?"24%":"28%") :"3px"}"></div><div class="bar-label">${dayLabel}</div></div>`;
     }).join("");
   } else {
     card.querySelector(".chart-title").style.display="none";
