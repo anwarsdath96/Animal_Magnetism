@@ -65,6 +65,25 @@ textarea{flex:1;min-height:360px;width:100%;resize:none;border:1px solid rgba(14
 .save-row{margin-top:12px;display:flex;justify-content:flex-end}
 .save-btn{border:1px solid rgba(255,255,255,.14);background:linear-gradient(180deg,#f5f8fb,#dfe7ef);color:#071018;padding:10px 18px;border-radius:9px;font-weight:700;font-size:12px;cursor:pointer}
 .save-btn.saved{background:#4fd18a!important;color:#102016!important;border-color:#4fd18a!important}
+
+.today-date{font-size:12px;color:#8b9bb0;margin:-4px 0 12px}
+.today-entry{display:flex;flex-direction:column;gap:12px;min-height:100px}
+.today-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.today-label{font-size:11px;color:#8b9bb0;min-width:56px}
+.today-option{border:1px solid #243547;background:#0e1722;color:#a8b9cc;border-radius:8px;padding:7px 13px;font-size:12px;cursor:pointer}
+.today-option.selected{background:#1c3b63;border-color:#528bd0;color:#fff}
+.today-option.yes.selected{background:#1f7a4d;border-color:#55e3a1;color:#fff}
+.today-option.no.selected{background:#8b2d36;border-color:#eb6b78;color:#fff}
+.today-tier{display:none;gap:8px;align-items:center;flex-wrap:wrap}
+.today-tier.show{display:flex}
+.today-save-row{display:flex;justify-content:flex-end;margin-top:auto;padding-top:8px}
+.today-status{font-size:11px;color:#55e3a1;min-height:14px}
+html.light body .today-date,html.light body .today-label{color:#5c6d82}
+html.light body .today-option{background:#eef2f6;color:#243b58;border-color:#d5dee8}
+html.light body .today-option.selected{background:#1c3b63;color:#fff;border-color:#528bd0}
+html.light body .today-option.yes.selected{background:#1f7a4d;color:#fff;border-color:#55e3a1}
+html.light body .today-option.no.selected{background:#8b2d36;color:#fff;border-color:#eb6b78}
+
 .auth{max-width:360px;margin:80px auto;background:#111a24;border:1px solid rgba(148,170,196,.16);border-radius:14px;padding:24px}
 .auth h2{margin:0 0 16px;font-size:18px}
 .auth input{width:100%;padding:12px;border-radius:9px;border:1px solid #303640;background:#0a1118;color:#f4f7fb;margin-bottom:10px;font-size:14px}
@@ -235,6 +254,50 @@ async function getActualStreak(){
 }
 
 
+
+let todayEntryValue="yes",todayEntryTier="",todayEntrySaved=false;
+function todayDisplayDate(){
+  const d=new Date();
+  return d.toLocaleDateString("en-US",{month:"long",day:"numeric"})+" – "+d.toLocaleDateString("en-US",{weekday:"long"});
+}
+function setTodayEntry(value){
+  todayEntryValue=value;
+  if(value!=="no")todayEntryTier="";
+  renderTodayEntryUI();
+}
+function setTodayTier(tier){todayEntryTier=tier;renderTodayEntryUI();}
+function renderTodayEntryUI(){
+  const card=document.getElementById("chartCard");
+  card.querySelector(".chart-title").textContent="Today";
+  const chart=document.getElementById("chart");
+  chart.innerHTML=`<div class="today-date">${todayDisplayDate()}</div><div class="today-entry"><div class="today-row"><span class="today-label">NoPMO</span><button type="button" class="today-option yes ${todayEntryValue==='yes'?'selected':''}" onclick="setTodayEntry('yes')">Yes</button><button type="button" class="today-option no ${todayEntryValue==='no'?'selected':''}" onclick="setTodayEntry('no')">No</button></div><div class="today-tier ${todayEntryValue==='no'?'show':''}"><span class="today-label">Reason</span><button type="button" class="today-option ${todayEntryTier==='alpha'?'selected':''}" onclick="setTodayTier('alpha')">Alpha</button><button type="button" class="today-option ${todayEntryTier==='beta'?'selected':''}" onclick="setTodayTier('beta')">Beta</button></div><div class="today-save-row"><button type="button" class="save-btn" id="todaySaveBtn" onclick="saveTodayEntry()">Save</button></div><div class="today-status" id="todayStatus"></div></div>`;
+  chart.style.height="auto";chart.style.minHeight="0";chart.style.width="100%";chart.style.display="block";
+}
+async function renderTodayEntry(){
+  const today=dateStr(new Date());
+  todayEntryValue="yes";todayEntryTier="";todayEntrySaved=false;
+  const existing=await getEntries(today,today);
+  const entry=existing[today];
+  if(entry&&entry.value){todayEntryValue=entry.value;todayEntryTier=entry.tier||"";todayEntrySaved=true;}
+  renderTodayEntryUI();
+}
+async function saveTodayEntry(){
+  if(todayEntryValue==="no"&&!todayEntryTier){
+    const status=document.getElementById("todayStatus");if(status)status.textContent="Select Alpha or Beta before saving.";return;
+  }
+  const today=dateStr(new Date());
+  const payload={user_id:user.id,engine:"Personal Engine",system:"NoPMO",entry_date:today,data:{value:todayEntryValue,...(todayEntryValue==="no"?{tier:todayEntryTier}:{})}};
+  const {error}=await sb.from("system_entries").upsert(payload,{onConflict:"user_id,system,entry_date"});
+  const status=document.getElementById("todayStatus");
+  const btn=document.getElementById("todaySaveBtn");
+  if(error){if(status)status.textContent="Save failed: "+error.message;return;}
+  todayEntrySaved=true;
+  if(status)status.textContent="Saved successfully.";
+  if(btn){btn.classList.add("saved");btn.textContent="Saved";}
+  // Refresh the dashboard's actual streak and cached Progress state after saving.
+  if(todayEntryValue==="yes")progressStreak=await getActualStreak();
+  await render();
+}
 async function render(){
   const card=document.getElementById("chartCard");
   const prog=document.getElementById("progressPane");
@@ -270,6 +333,7 @@ async function render(){
     chart.className="chart";
     chart.innerHTML="";
     chart.style.height="148px";
+    await renderTodayEntry();
     return;
   }
   card.classList.remove("today-empty");
