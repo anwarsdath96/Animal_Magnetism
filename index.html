@@ -93,7 +93,6 @@ html.light body .bubble{background:#d7dee6}
 @media(max-width:700px){.metrics{grid-template-columns:1fr 1fr}.metrics.single{grid-template-columns:220px;justify-content:start}.chart{gap:3px}}
 
  .follow-summary{display:none}
-@media(max-width:700px){#dashboardPane:not(.progress-mode) #metrics .metric:first-child .metric-small{display:none}#dashboardPane:not(.progress-mode) .follow-summary{display:block;margin:-4px 2px 9px;color:#8b9bb0;font-size:11px;line-height:1.2}}
 /* Mobile-only NoPMO refinements */
 @media(max-width:700px){
   .app{max-width:100%;padding:14px 10px 32px}
@@ -107,6 +106,8 @@ html.light body .bubble{background:#d7dee6}
   .range .theme-btn{width:34px;min-height:34px;grid-column:3;justify-self:end}
   .range .logout{grid-column:4;justify-self:end;min-height:34px}
   .metrics{gap:7px;margin-bottom:10px}
+  #dashboardPane:not(.progress-mode) #metrics .metric:first-child .metric-small{display:block}
+  #dashboardPane:not(.progress-mode) #followSummary{display:none!important}
   .metric{padding:10px 11px;border-radius:11px}
   .metric-label{font-size:10px;line-height:1.2}
   .metric-value{font-size:20px}
