@@ -24,6 +24,8 @@ h1{font-size:26px;margin:0 0 12px}
 .tab{border:1px solid #243547;background:#0e1722;color:#a8b9cc;border-radius:9px;padding:7px 14px;font-size:12px;font-weight:650;cursor:pointer}
 .tab.active{background:#1c3b63;border-color:#528bd0;color:#fff}
 .range{display:flex;align-items:center;gap:6px;margin-bottom:14px}
+/* Desktop utility buttons stay grouped horizontally in the range row. */
+.utility-controls{display:flex;align-items:center;gap:6px;flex:0 0 auto}
 .range-spacer{flex:1}
 .range button{border:1px solid #243547;background:#0e1722;color:#a8b9cc;border-radius:8px;padding:6px 12px;font-size:12px;cursor:pointer}
 .range button.active{background:#1c3b63;border-color:#528bd0;color:#fff}
@@ -154,7 +156,18 @@ html.light body .bubble{background:#d7dee6}
   .stage{gap:5px}
   .stage-label{font-size:11px}
 }
-@media(min-width:701px){.range button.mobile-month,.range button.mobile-today,.range button.mobile-week{display:none}}
+@media(min-width:701px){
+  .range{flex-wrap:nowrap}
+  .range button[data-range="progress"]{order:1}
+  .range button.mobile-week{display:block;order:2}
+  .range button.mobile-month{display:block;order:3}
+  .range button[data-range="90"]{order:4}
+  .range button[data-range="180"]{order:5}
+  .range button[data-range="year"]{order:6}
+  .range .utility-controls{order:7}
+  .range button[data-range="7"],.range button[data-range="30"]{display:none}
+  .range button.mobile-today{display:none}
+}
 </style>
 </head>
 <body>
