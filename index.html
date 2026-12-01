@@ -158,14 +158,15 @@ html.light body .bubble{background:#d7dee6}
 }
 @media(min-width:701px){
   .range{flex-wrap:nowrap}
-  .range button[data-range="progress"]{order:1}
+  .range button[data-range="progress"]{display:block;order:1}
   .range button.mobile-week{display:block;order:2}
-  .range button.mobile-month{display:block;order:3}
-  .range button[data-range="90"]{order:4}
-  .range button[data-range="180"]{order:5}
-  .range button[data-range="year"]{order:6}
-  .range .utility-controls{order:7}
-  .range button[data-range="7"],.range button[data-range="30"]{display:none}
+  .range button[data-range="7"]{display:block;order:3}
+  .range button[data-range="30"]{display:block;order:4}
+  .range button.mobile-month{display:block;order:5}
+  .range button[data-range="90"]{display:block;order:6}
+  .range button[data-range="180"]{display:block;order:7}
+  .range button[data-range="year"]{display:block;order:8}
+  .range .utility-controls{order:9}
   .range button.mobile-today{display:none}
 }
 </style>
@@ -193,8 +194,8 @@ html.light body .bubble{background:#d7dee6}
       <button class="mobile-week" data-range="week" onclick="setRange('week')">This Week</button>
       <button class="mobile-month" data-range="month" onclick="setRange('month')">This Month</button>
       <button data-range="90" onclick="setRange('90')">Last 3 Months</button>
-      <button data-range="7" onclick="setRange('7')">Last 7 days</button>
-      <button data-range="30" onclick="setRange('30')">Last 30 days</button>
+      <button data-range="7" onclick="setRange('7')">Last 7 Days</button>
+      <button data-range="30" onclick="setRange('30')">Last 30 Days</button>
       <button data-range="year" onclick="setRange('year')">This Year</button>
     </div>
     <div class="metrics" id="metrics"></div>
@@ -302,8 +303,30 @@ async function renderTodayEntry(version){
   // Ignore stale Today-view work if the user switched ranges while data was loading.
   if(version!==renderVersion||rangeDays!=="today")return;
   const entry=existing[today];
-  if(entry&&entry.value){todayEntryValue=entry.value;todayEntryTier=entry.tier||"";todayEntrySaved=true;}
+  if(entry&&entry.value){
+    todayEntryValue=entry.value;
+    todayEntryTier=entry.tier||"";
+    todayEntrySaved=true;
+    renderTodayEntryUI();
+    return;
+  }
+  // A new day with no saved row defaults to Yes AND persists it immediately.
+  // This prevents the UI from showing an unsaved default value.
   renderTodayEntryUI();
+  const payload={user_id:user.id,engine:"Personal Engine",system:"NoPMO",entry_date:today,data:{value:"yes"}};
+  const {error}=await sb.from("system_entries").upsert(payload,{onConflict:"user_id,system,entry_date"});
+  if(version!==renderVersion||rangeDays!=="today")return;
+  const status=document.getElementById("todayStatus");
+  const btn=document.getElementById("todaySaveBtn");
+  if(error){
+    todayEntrySaved=false;
+    if(status)status.textContent="Auto-save failed: "+error.message;
+    if(btn){btn.classList.remove("saved");btn.textContent="Save";}
+    return;
+  }
+  todayEntrySaved=true;
+  if(status)status.textContent="Yes saved automatically.";
+  if(btn){btn.classList.add("saved");btn.textContent="Saved";}
 }
 async function saveTodayEntry(){
   if(todayEntryValue==="no"&&!todayEntryTier){
