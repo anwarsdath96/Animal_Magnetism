@@ -361,18 +361,18 @@ async function render(){
   const prog=document.getElementById("progressPane");
   const metricsEl=document.getElementById("metrics");
   if(rangeDays==="progress"){
-    // Paint the cached Progress state immediately; refresh data asynchronously in-place.
+    // Resolve the authoritative streak before revealing the Progress milestones.
+    // This prevents the default/cached streak from briefly showing every circle.
     card.style.display="none";
     metricsEl.classList.add("single");
     document.getElementById("followSummary").textContent="";
-    metricsEl.innerHTML=`<div class="metric"><div class="metric-label">CURRENT STREAK</div><div class="metric-value">${progressStreak}</div><div class="metric-small">${progressStreak===1?"day":"days"}</div></div>`;
-    renderProgress(progressStreak);
-    prog.classList.add("show");
+    prog.classList.remove("show");
     const realStreak=await getActualStreak();
-    if(version!==renderVersion)return;
+    if(version!==renderVersion||rangeDays!=="progress")return;
     progressStreak=realStreak;
     metricsEl.innerHTML=`<div class="metric"><div class="metric-label">CURRENT STREAK</div><div class="metric-value">${realStreak}</div><div class="metric-small">${realStreak===1?"day":"days"}</div></div>`;
     renderProgress(realStreak);
+    prog.classList.add("show");
     return;
   }
   // For non-Progress views, restore normal layout; Today remains intentionally blank.
@@ -482,6 +482,9 @@ function renderProgress(streak){
   if(!pane.querySelector('.bubble[data-stage]')){
     pane.insertAdjacentHTML("beforeend",STAGES.map(st=>`<div class="stage"><div class="bubble" data-stage="${st.d}" style="width:${st.s}px;height:${st.s}px"></div><div class="stage-label">${st.d} days</div></div>`).join(""));
   }
+  // Keep only the most recently completed milestone and all milestones after it.
+  // If no milestone has been completed yet, show the full sequence.
+  const lastCompletedIndex=STAGES.reduce((last,stage,i)=>streak>=stage.d?i:last,-1);
   pane.querySelectorAll('.bubble[data-stage]').forEach(b=>{
     const st=STAGES.find(stage=>String(stage.d)===b.dataset.stage);
     if(!st)return;
@@ -489,6 +492,8 @@ function renderProgress(streak){
     const done=streak>=st.d,current=!done&&streak>=prev;
     const cls=done?"done":current?"current":"";
     const stageEl=b.parentElement;
+    // Apply the same visibility rule on desktop and mobile.
+    stageEl.style.display=i>=lastCompletedIndex?"":"none";
     stageEl.classList.toggle("done",done);stageEl.classList.toggle("current",current);
     b.classList.toggle("done",done);b.classList.toggle("current",current);
     b.style.background=progressBubbleFill(st,streak,light);
