@@ -520,11 +520,11 @@ function renderCalendar(dates,data,streakSet){
   const set=new Set(dates);
   const months={};
   dates.forEach(d=>{const [y,m]=d.split("-");const k=y+"-"+m;(months[k]=months[k]||[]).push(d);});
-  const names=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  const names=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
   return Object.keys(months).map(k=>{
     const [y,m]=k.split("-").map(Number);
     const first=new Date(y,m-1,1);
-    const start=first.getDay();
+    const start=(first.getDay()+6)%7;
     const daysIn=new Date(y,m,0).getDate();
     let cells="";
     for(let i=0;i<start;i++) cells+=`<div></div>`;
